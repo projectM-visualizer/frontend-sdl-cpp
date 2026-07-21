@@ -1,6 +1,10 @@
 #pragma once
 
-#include <SDL2/SDL.h>
+#ifdef USE_SDL3
+# include <SDL3/SDL.h>
+#else
+# include <SDL2/SDL.h>
+#endif
 
 #include <Poco/Logger.h>
 
@@ -64,9 +68,20 @@ public:
     /**
      * @brief Asks the capture client to fill projectM's audio buffer for the next frame.
      *
-     * SDL uses async callbacks to directly fill the staging audio buffer(s) as soon as new data is available.
+     * In SDL2, audio is captured via callback. In SDL3, audio data is polled here.
      */
-    void FillBuffer(){};
+    void FillBuffer();
+
+    /**
+     * @brief Returns the current audio peak level.
+     * @return A value between 0.0 and 1.0, or -1.0 if not available.
+     */
+    float CurrentAudioLevel() const;
+
+    /**
+     * @brief Refreshes the audio device list (e.g. after a hotplug event).
+     */
+    void RefreshDeviceList();
 
 protected:
     /**
@@ -75,8 +90,9 @@ protected:
      */
     bool OpenAudioDevice();
 
+#ifndef USE_SDL3
     /**
-     * @brief SDL audio capture callback.
+     * @brief SDL2 audio capture callback.
      *
      * Called everytime if there is new data available in the audio recording buffer.
      *
@@ -85,9 +101,14 @@ protected:
      * @param len
      */
     static void AudioInputCallback(void* userData, unsigned char* stream, int len);
+#endif
 
     int32_t _currentAudioDeviceIndex{-1}; //!< Currently selected audio device index.
+#ifdef USE_SDL3
+    SDL_AudioStream* _recordingStream{nullptr}; //!< SDL3 audio stream for recording.
+#else
     SDL_AudioDeviceID _currentAudioDeviceID{0}; //!< Device ID of the currently opened audio device.
+#endif
     uint32_t _channels{2};
 
     constexpr static uint32_t _requestedSampleFrequency{44100}; //!< Requested sample frequency. Currently hardcoded as 44100 Hz, as this is what the spectrum analyzer expects.
