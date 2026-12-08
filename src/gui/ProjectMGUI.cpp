@@ -126,6 +126,9 @@ void ProjectMGUI::Draw()
     // Don't render UI at all if there's no need.
     if (!_toast && !_visible)
     {
+        // Otherwise the next toast's first frame counts all the time since
+        // the UI was last drawn and uses up its display time at once.
+        _lastFrameTicks = 0;
         return;
     }
 
