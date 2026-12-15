@@ -3,8 +3,8 @@
 #include "notifications/AudioDataAvailableNotification.h"
 #include "notifications/PlaybackControlNotification.h"
 
-#include <projectM-4/projectM.h>
 #include <projectM-4/playlist.h>
+#include <projectM-4/projectM.h>
 
 #include <Poco/Logger.h>
 #include <Poco/NObserver.h>
@@ -34,6 +34,24 @@ public:
      * @return The plaslist handle.
      */
     projectm_playlist_handle Playlist() const;
+
+    /**
+     * @brief Detaches the current playlist and loads a single preset.
+     * @param presetData The preset data to load.
+     * @param errorMessage The error message from projectM if loading failed.
+     * @return true if the preset was loaded successfully, false if an error occurred.
+     */
+    bool LoadPresetData(const std::string& presetData, std::string& errorMessage);
+
+    /**
+     * @brief Detaches the internal playlist, so it no longer controls the preset playback.
+     */
+    void UnbindPlaylist();
+
+    /**
+     * @brief Binds the internal playlist and resets the preset lock to the user setting.
+     */
+    void BindPlaylist();
 
     /**
      * Renders a single projectM frame.
@@ -71,10 +89,28 @@ public:
     std::string ProjectMBuildVersion();
 
     /**
-     * @brief Returns the libprojectM version this applications currently runs with.
+     * @brief Returns the libprojectM version this application currently runs with.
      * @return A string with the libprojectM runtime library version.
      */
     std::string ProjectMRuntimeVersion();
+
+    /**
+     * @brief Returns the full path of the currently displayed preset.
+     * @return The full path of the currently displayed preset, or an empty string if the idle preset is loaded.
+     */
+    std::string CurrentPresetFileName() const;
+
+    /**
+     * @brief Toggles handling of playback control notifications.
+     * @param enable true to enable handling of playback control notifications, false to disable.
+     */
+    void EnablePlaybackControl(bool enable);
+
+    /**
+     * @brief Locks or unlocks the current preset without changing the user setting.
+     * @param lock true to lock the current preset, false to enable auto-switching.
+     */
+    void HardLockPreset(bool lock);
 
     /**
      * Copies the full path of the current preset into the OS clipboard.
@@ -89,6 +125,8 @@ private:
      * @param context Callback context, e.g. "this" pointer.
      */
     static void PresetSwitchedEvent(bool isHardCut, unsigned int index, void* context);
+
+    static void PresetSwitchFailedEvent(const char* presetFilename, const char* message, void* context);
 
     void PlaybackControlNotificationHandler(const Poco::AutoPtr<PlaybackControlNotification>& notification);
 
@@ -113,6 +151,10 @@ private:
 
     projectm_handle _projectM{nullptr}; //!< Pointer to the projectM instance used by the application.
     projectm_playlist_handle _playlist{nullptr}; //!< Pointer to the projectM playlist manager instance.
+    bool _playbackControlEnabled{true}; //!< If false, any playback control notifications are ignored.
+
+    bool _presetLoadFailed{false};
+    std::string _presetLoadFailedMessage;
 
     uint32_t _audioChannels{0}; //!< Number of audio channels of the current capture device.
     std::vector<float> _audioStagingBuffer; //!< Buffer which receives audio data from the capture implementation.
