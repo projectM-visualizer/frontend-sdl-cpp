@@ -132,6 +132,11 @@ void AudioCaptureImpl::FillBuffer()
     }
 }
 
+void AudioCaptureImpl::RefreshDeviceList()
+{
+    // Device list is re-enumerated on next AudioDeviceList() call.
+}
+
 HRESULT AudioCaptureImpl::QueryInterface(const IID& riid, void** ppvObject)
 {
     if (ppvObject == nullptr)

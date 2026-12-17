@@ -110,16 +110,31 @@ target_compile_definitions(projectMSDL
         PROJECTMSDL_VERSION="${PROJECT_VERSION}"
         )
 
+if(projectM4_VERSION VERSION_GREATER_EQUAL "4.2.0")
+    target_compile_definitions(projectMSDL PRIVATE PROJECTM_HAS_OPENGL_LOAD_PROC)
+endif()
+
 target_link_libraries(projectMSDL
         PRIVATE
         ProjectMSDL-GUI
         ProjectMSDL-Notifications
         libprojectM::playlist
         Poco::Util
-        SDL2::SDL2$<$<STREQUAL:${SDL2_LINKAGE},static>:-static>
-        SDL2::SDL2main
         OpenGL::$<IF:$<BOOL:${ENABLE_GLES}>,GLES3,GL>
         )
+
+if(USE_SDL3)
+    target_link_libraries(projectMSDL
+            PRIVATE
+            SDL3::SDL3$<$<STREQUAL:${SDL_LINKAGE},static>:-static>
+            )
+else()
+    target_link_libraries(projectMSDL
+            PRIVATE
+            SDL2::SDL2$<$<STREQUAL:${SDL_LINKAGE},static>:-static>
+            SDL2::SDL2main
+            )
+endif()
 
 if (MSVC)
     set_target_properties(projectMSDL

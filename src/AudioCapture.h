@@ -59,6 +59,13 @@ public:
      */
     void FillBuffer();
 
+    /**
+     * @brief Refreshes the list of available audio devices.
+     *
+     * Called on SDL3 audio device hotplug events to update the device list.
+     */
+    void RefreshDeviceList();
+
 protected:
     /**
      * @brief Prints a list of available audio devices on standard output if requested by the user.

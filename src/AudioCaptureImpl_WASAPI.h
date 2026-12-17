@@ -84,6 +84,11 @@ public:
     void FillBuffer();
 
     /**
+     * @brief Refreshes the audio device list (e.g. after a hotplug event).
+     */
+    void RefreshDeviceList();
+
+    /**
      * @brief Converts a widechar/unicode string to a UTF-8-encoded string
      * @param unicodeString A pointer to a widechar string
      * @return The converted string in UTF-8 encoding.

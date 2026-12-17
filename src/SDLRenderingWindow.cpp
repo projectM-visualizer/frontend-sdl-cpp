@@ -12,11 +12,15 @@
 #include <GL/glew.h>
 #endif
 
+#ifdef USE_SDL3
+#include <SDL3/SDL_opengl.h>
+#else
 #include <SDL2/SDL_opengl.h>
+#endif
 
 const char* SDLRenderingWindow::name() const
 {
-    return "SDL2 Rendering Window";
+    return "SDL Rendering Window";
 }
 
 void SDLRenderingWindow::initialize(Poco::Util::Application& app)
@@ -52,7 +56,11 @@ void SDLRenderingWindow::uninitialize()
 
 void SDLRenderingWindow::GetDrawableSize(int& width, int& height) const
 {
+#ifdef USE_SDL3
+    SDL_GetWindowSizeInPixels(_renderingWindow, &width, &height);
+#else
     SDL_GL_GetDrawableSize(_renderingWindow, &width, &height);
+#endif
 }
 
 void SDLRenderingWindow::Swap() const
@@ -75,7 +83,11 @@ void SDLRenderingWindow::ToggleFullscreen()
 void SDLRenderingWindow::Fullscreen()
 {
     SDL_GetWindowSize(_renderingWindow, &_lastWindowWidth, &_lastWindowHeight);
-    SDL_ShowCursor(false);
+#ifdef USE_SDL3
+    SDL_HideCursor();
+#else
+    SDL_ShowCursor(SDL_DISABLE);
+#endif
     if (_config->getBool("fullscreen.exclusiveMode", false))
     {
         int fullscreenWidth = _config->getInt("fullscreen.width", 0);
@@ -85,7 +97,11 @@ void SDLRenderingWindow::Fullscreen()
             SDL_RestoreWindow(_renderingWindow);
             SDL_SetWindowSize(_renderingWindow, fullscreenWidth, fullscreenHeight);
         }
+#ifdef USE_SDL3
+        SDL_SetWindowFullscreen(_renderingWindow, true);
+#else
         SDL_SetWindowFullscreen(_renderingWindow, SDL_WINDOW_FULLSCREEN);
+#endif
         if (_logger.debug())
         {
             int width{0};
@@ -97,7 +113,11 @@ void SDLRenderingWindow::Fullscreen()
     }
     else
     {
+#ifdef USE_SDL3
+        SDL_SetWindowFullscreen(_renderingWindow, true);
+#else
         SDL_SetWindowFullscreen(_renderingWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
+#endif
         if (_logger.debug())
         {
             int width{0};
@@ -113,12 +133,21 @@ void SDLRenderingWindow::Fullscreen()
 
 void SDLRenderingWindow::Windowed()
 {
+#ifdef USE_SDL3
+    SDL_SetWindowFullscreen(_renderingWindow, false);
+    SDL_SetWindowBordered(_renderingWindow, _config->getBool("borderless", false) ? false : true);
+#else
     SDL_SetWindowFullscreen(_renderingWindow, 0);
     SDL_SetWindowBordered(_renderingWindow, _config->getBool("borderless", false) ? SDL_FALSE : SDL_TRUE);
+#endif
     if (_lastWindowWidth > 0 && _lastWindowHeight > 0)
     {
         SDL_SetWindowSize(_renderingWindow, _lastWindowWidth, _lastWindowHeight);
-        SDL_ShowCursor(true);
+#ifdef USE_SDL3
+        SDL_ShowCursor();
+#else
+        SDL_ShowCursor(SDL_ENABLE);
+#endif
 
         poco_debug_f2(_logger, "Entered windowed mode with size %dx%d",
                       _lastWindowWidth, _lastWindowHeight);
@@ -129,12 +158,23 @@ void SDLRenderingWindow::Windowed()
 
 void SDLRenderingWindow::ShowCursor(bool visible)
 {
-    SDL_ShowCursor(visible);
+#ifdef USE_SDL3
+    if (visible)
+    {
+        SDL_ShowCursor();
+    }
+    else
+    {
+        SDL_HideCursor();
+    }
+#else
+    SDL_ShowCursor(visible ? SDL_ENABLE : SDL_DISABLE);
+#endif
 }
 
 void SDLRenderingWindow::NextDisplay()
 {
-    auto numDisplays = SDL_GetNumVideoDisplays();
+    const int numDisplays = DisplayCount();
 
     if (numDisplays < 2)
     {
@@ -164,16 +204,13 @@ void SDLRenderingWindow::NextDisplay()
     if (newDisplay != currentDisplay)
     {
 
-        SDL_Rect oldBounds{};
-        SDL_Rect newBounds;
-
         int leftOffset{0};
         int topOffset{0};
 
-        SDL_GetDisplayBounds(newDisplay, &newBounds);
+        SDL_Rect newBounds = DisplayBounds(newDisplay);
         if (currentDisplay >= 0)
         {
-            SDL_GetDisplayBounds(currentDisplay, &oldBounds);
+            SDL_Rect oldBounds = DisplayBounds(currentDisplay);
             leftOffset = left - oldBounds.x;
             topOffset = top - oldBounds.y;
         }
@@ -214,14 +251,13 @@ void SDLRenderingWindow::CreateSDLWindow()
     if (display > 0)
     {
         poco_debug_f1(_logger, "User requested to place window on monitor %?d.", display);
-        auto numDisplays = SDL_GetNumVideoDisplays();
+        const int numDisplays = DisplayCount();
         if (display > numDisplays)
         {
             display = numDisplays;
         }
 
-        SDL_Rect bounds;
-        SDL_GetDisplayBounds(display - 1, &bounds);
+        SDL_Rect bounds = DisplayBounds(display - 1);
 
         if (positionOverridden)
         {
@@ -249,10 +285,19 @@ void SDLRenderingWindow::CreateSDLWindow()
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 #endif
 
-	SDL_SetHint(SDL_HINT_APP_NAME, "projectM");
+#ifdef USE_SDL3
+    _renderingWindow = SDL_CreateWindow("projectM", width, height,
+                                        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if (_renderingWindow)
+    {
+        SDL_SetWindowPosition(_renderingWindow, left, top);
+    }
+#else
+    SDL_SetHint(SDL_HINT_APP_NAME, "projectM");
 	
     _renderingWindow = SDL_CreateWindow("projectM", left, top, width, height,
                                         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+#endif
     if (!_renderingWindow)
     {
         auto errorMessage = "Could not create SDL rendering window. Error: " + std::string(SDL_GetError());
@@ -303,13 +348,62 @@ void SDLRenderingWindow::DestroySDLWindow()
 {
     poco_debug(_logger, "Closing rendering window and destroying OpenGL context.");
 
+#ifdef USE_SDL3
+    SDL_GL_DestroyContext(_glContext);
+#else
     SDL_GL_DeleteContext(_glContext);
+#endif
     _glContext = nullptr;
 
     SDL_DestroyWindow(_renderingWindow);
     _renderingWindow = nullptr;
 
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+int SDLRenderingWindow::DisplayCount() const
+{
+#ifdef USE_SDL3
+    int count{0};
+    auto displays = SDL_GetDisplays(&count);
+    if (displays)
+    {
+        SDL_free(displays);
+    }
+    return count;
+#else
+    return SDL_GetNumVideoDisplays();
+#endif
+}
+
+SDL_Rect SDLRenderingWindow::DisplayBounds(int displayIndex) const
+{
+    SDL_Rect bounds{};
+
+    if (displayIndex < 0)
+    {
+        return bounds;
+    }
+
+#ifdef USE_SDL3
+    int count{0};
+    auto displays = SDL_GetDisplays(&count);
+    if (displays)
+    {
+        if (displayIndex < count)
+        {
+            SDL_GetDisplayBounds(displays[displayIndex], &bounds);
+        }
+        SDL_free(displays);
+    }
+#else
+    if (displayIndex < SDL_GetNumVideoDisplays())
+    {
+        SDL_GetDisplayBounds(displayIndex, &bounds);
+    }
+#endif
+
+    return bounds;
 }
 
 void SDLRenderingWindow::DumpOpenGLInfo()
@@ -327,7 +421,7 @@ int SDLRenderingWindow::GetCurrentDisplay()
 
     SDL_GetWindowPosition(_renderingWindow, &left, &top);
 
-    auto numDisplays = SDL_GetNumVideoDisplays();
+    const int numDisplays = DisplayCount();
 
     poco_debug_f1(_logger, "Displays available: %?d.", numDisplays);
     poco_debug_f2(_logger, "Window position is X=%?d Y=%?d", left, top);
@@ -336,8 +430,7 @@ int SDLRenderingWindow::GetCurrentDisplay()
     int currentDisplay{-1};
     for (int display = 0; display < numDisplays; display++)
     {
-        SDL_Rect bounds;
-        SDL_GetDisplayBounds(display, &bounds);
+        SDL_Rect bounds = DisplayBounds(display);
 
         poco_debug_f1(_logger, "Bounds for display %?d:", display);
         poco_debug_f4(_logger, "    X=%?d Y=%?d W=%?d H=%?d", bounds.x, bounds.y, bounds.w, bounds.h);
@@ -367,8 +460,7 @@ void SDLRenderingWindow::GetWindowPosition(int& left, int& top, bool relative)
         return;
     }
 
-    SDL_Rect bounds;
-    SDL_GetDisplayBounds(GetCurrentDisplay(), &bounds);
+    SDL_Rect bounds = DisplayBounds(GetCurrentDisplay());
 
     left -= bounds.x;
     top -= bounds.y;
@@ -455,7 +547,11 @@ void SDLRenderingWindow::OnConfigurationPropertyRemoved(const std::string& key)
 
     if (key == "window.borderless")
     {
+#ifdef USE_SDL3
+        SDL_SetWindowBordered(_renderingWindow, _config->getBool("borderless", false) ? false : true);
+#else
         SDL_SetWindowBordered(_renderingWindow, _config->getBool("borderless", false) ? SDL_FALSE : SDL_TRUE);
+#endif
     }
 
     if (key == "window.displayPresetNameInTitle")

@@ -149,3 +149,11 @@ int AudioCapture::GetInitialAudioDeviceIndex(const AudioDeviceMap& deviceList)
 
     return audioDeviceIndex;
 }
+
+void AudioCapture::RefreshDeviceList()
+{
+    if (_impl)
+    {
+        _impl->RefreshDeviceList();
+    }
+}
