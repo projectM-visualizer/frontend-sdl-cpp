@@ -1,10 +1,14 @@
 #pragma once
 
+#include "notifications/AudioDataAvailableNotification.h"
+
 #include <Poco/Logger.h>
+#include <Poco/NObserver.h>
 
 #include <Poco/Util/Subsystem.h>
 #include <Poco/Util/AbstractConfiguration.h>
 
+#include <atomic>
 #include <memory>
 
 class AudioCaptureImpl;
@@ -59,7 +63,17 @@ public:
      */
     void FillBuffer();
 
+    /**
+     * @brief Returns the current audio peak level (0.0-1.0) for display.
+     * @return The peak level of the most recent audio buffer, or -1.0 if no audio data has been received yet.
+     */
+    float CurrentAudioLevel() const;
+
 protected:
+    /**
+     * @brief Updates the current audio peak level from incoming capture data.
+     */
+    void AudioDataAvailableNotificationHandler(const Poco::AutoPtr<AudioDataAvailableNotification>& notification);
     /**
      * @brief Prints a list of available audio devices on standard output if requested by the user.
      * @param deviceList The list of available audio devices.
@@ -83,6 +97,11 @@ protected:
     Poco::AutoPtr<Poco::Util::AbstractConfiguration> _config; //!< View of the "audio" configuration subkey.
 
     AudioCaptureImpl* _impl{}; //!< The OS-specific capture implementation.
+
+    std::atomic<float> _currentAudioLevel{-1.0f}; //!< Peak level of the most recent audio buffer, or -1.0 if none was received yet.
+
+    Poco::NObserver<AudioCapture, AudioDataAvailableNotification> _audioDataAvailableNotificationObserver{
+        *this, &AudioCapture::AudioDataAvailableNotificationHandler}; //!< Receives captured audio buffers to compute the peak level.
 
     Poco::Logger& _logger{ Poco::Logger::get("AudioCapture") }; //!< The class logger.
 };
