@@ -109,3 +109,13 @@ void AudioCaptureImpl::FillBuffer()
     }
     _sdl->FillBuffer();
 }
+
+void AudioCaptureImpl::RefreshDeviceList()
+{
+    if (_tap)
+    {
+        // The Core Audio tap exposes a single synthetic device, nothing to refresh.
+        return;
+    }
+    _sdl->RefreshDeviceList();
+}

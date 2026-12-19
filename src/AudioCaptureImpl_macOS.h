@@ -44,6 +44,11 @@ public:
 
     void FillBuffer();
 
+    /**
+     * @brief Refreshes the audio device list (e.g. after a hotplug event).
+     */
+    void RefreshDeviceList();
+
 protected:
     CoreAudioTapCapture* _tap{nullptr}; //!< Core Audio process-tap backend (macOS 14.4+), or null.
     SdlAudioCapture* _sdl{nullptr}; //!< SDL microphone backend (pre-14.4 fallback), or null.
