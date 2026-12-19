@@ -10,6 +10,9 @@
 
 #include <Poco/Util/Application.h>
 
+#include <algorithm>
+#include <cmath>
+
 const char* AudioCapture::name() const
 {
     return "Audio Capturing";
@@ -29,17 +32,23 @@ void AudioCapture::initialize(Poco::Util::Application& app)
 
     PrintDeviceList(deviceList);
 
+    Poco::NotificationCenter::defaultCenter().addObserver(_audioDataAvailableNotificationObserver);
+
     _impl->StartRecording(audioDeviceIndex);
 }
 
 void AudioCapture::uninitialize()
 {
+    Poco::NotificationCenter::defaultCenter().removeObserver(_audioDataAvailableNotificationObserver);
+
     if (_impl)
     {
         _impl->StopRecording();
         delete _impl;
         _impl = nullptr;
     }
+
+    _currentAudioLevel.store(-1.0f);
 }
 
 void AudioCapture::NextAudioDevice()
@@ -98,6 +107,22 @@ void AudioCapture::FillBuffer()
     }
 
     _impl->FillBuffer();
+}
+
+float AudioCapture::CurrentAudioLevel() const
+{
+    return _currentAudioLevel.load();
+}
+
+void AudioCapture::AudioDataAvailableNotificationHandler(const Poco::AutoPtr<AudioDataAvailableNotification>& notification)
+{
+    float peak = 0.0f;
+    for (const float sample : notification->Samples())
+    {
+        peak = std::max(peak, std::fabs(sample));
+    }
+
+    _currentAudioLevel.store(std::min(peak, 1.0f));
 }
 
 void AudioCapture::PrintDeviceList(const AudioDeviceMap& deviceList) const
