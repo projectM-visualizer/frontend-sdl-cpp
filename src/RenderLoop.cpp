@@ -30,6 +30,7 @@ RenderLoop::RenderLoop()
     , _userConfig(ProjectMSDLApplication::instance().UserConfiguration())
 {
     _ratings.Load();
+    _showAudioLevel = _userConfig->getBool("projectM.displayAudioLevel", true);
 }
 
 void RenderLoop::Run()

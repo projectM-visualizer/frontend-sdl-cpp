@@ -11,6 +11,15 @@
 
 #include <fstream>
 
+namespace
+{
+bool IsValidPlaylistName(const std::string& name)
+{
+    return !name.empty() && name != "." && name != ".." &&
+           name.find_first_of("/\\") == std::string::npos;
+}
+} // namespace
+
 const char* PlaylistManager::name() const
 {
     return "Playlist Manager";
@@ -90,7 +99,7 @@ std::map<std::string, uint32_t> PlaylistManager::ListPlaylists() const
 
 bool PlaylistManager::Save(const std::string& name)
 {
-    if (name.empty())
+    if (!IsValidPlaylistName(name))
     {
         return false;
     }
@@ -135,7 +144,7 @@ bool PlaylistManager::Save(const std::string& name)
 
 bool PlaylistManager::Load(const std::string& name)
 {
-    if (name.empty() || !_playlist)
+    if (!IsValidPlaylistName(name) || !_playlist)
     {
         return false;
     }
@@ -202,6 +211,11 @@ bool PlaylistManager::Load(const std::string& name)
 
 bool PlaylistManager::Delete(const std::string& name)
 {
+    if (!IsValidPlaylistName(name))
+    {
+        return false;
+    }
+
     std::string filePath = PlaylistPath(name);
 
     try
@@ -224,7 +238,7 @@ bool PlaylistManager::Delete(const std::string& name)
 
 bool PlaylistManager::Rename(const std::string& oldName, const std::string& newName)
 {
-    if (oldName == newName || newName.empty())
+    if (oldName == newName || !IsValidPlaylistName(oldName) || !IsValidPlaylistName(newName))
     {
         return false;
     }
@@ -267,17 +281,21 @@ std::string PlaylistManager::PlaylistDirectory() const
 
 uint32_t PlaylistManager::GetPlaylistSize(const std::string& name) const
 {
+    if (!IsValidPlaylistName(name))
+    {
+        return 0;
+    }
     return CountPresetsInFile(PlaylistPath(name));
 }
 
 bool PlaylistManager::Exists(const std::string& name) const
 {
-    return Poco::File(PlaylistPath(name)).exists();
+    return IsValidPlaylistName(name) && Poco::File(PlaylistPath(name)).exists();
 }
 
 bool PlaylistManager::CreateEmpty(const std::string& name)
 {
-    if (name.empty())
+    if (!IsValidPlaylistName(name))
     {
         return false;
     }
@@ -375,7 +393,7 @@ int32_t PlaylistManager::Export(const std::string& destinationDir)
 
 bool PlaylistManager::AddPreset(const std::string& name, const std::string& presetPath)
 {
-    if (name.empty() || presetPath.empty())
+    if (!IsValidPlaylistName(name) || presetPath.empty())
     {
         return false;
     }

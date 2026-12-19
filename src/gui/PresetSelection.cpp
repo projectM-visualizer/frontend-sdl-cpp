@@ -13,6 +13,9 @@
 #include <Poco/Path.h>
 #include <Poco/Util/Application.h>
 
+#include <algorithm>
+#include <cctype>
+
 PresetSelection::PresetSelection(ProjectMWrapper& projectMWrapper)
     : _projectMWrapper(projectMWrapper)
 {
@@ -86,7 +89,10 @@ void PresetSelection::Draw()
                 auto it = std::search(
                     entry.basename.begin(), entry.basename.end(),
                     filter.begin(), filter.end(),
-                    [](char a, char b) { return std::tolower(a) == std::tolower(b); });
+                    [](char a, char b) {
+                        return std::tolower(static_cast<unsigned char>(a)) ==
+                               std::tolower(static_cast<unsigned char>(b));
+                    });
                 if (it != entry.basename.end())
                 {
                     _filteredEntries.push_back(entry);

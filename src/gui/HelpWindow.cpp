@@ -165,8 +165,6 @@ void HelpWindow::FillKeyboardShortcutsTable()
         {"Toggle Shuffle", "y"},
         {"Toggle Fullscreen", "Ctrl+f, Right Mouse"},
         {"Toggle Aspect Correction", "a"},
-        {"Save Current Preset to Save Path", "s"},
-        {"Delete Current Preset from Save Path", "d"},
         {"Next Audio Input Device", "Ctrl+i"},
         {"Move to Next Monitor", "Ctrl+m"},
         {"Copy Current Preset Path to Clipboard", "Ctrl+c"},
