@@ -10,22 +10,22 @@
 #include <Poco/NotificationCenter.h>
 
 #ifdef USE_SDL3
-# include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_opengl.h>
 #else
-# include <SDL2/SDL_opengl.h>
+#include <SDL2/SDL_opengl.h>
 #endif
 
 #include <cmath>
 
 #if defined(USE_SDL3) && defined(PROJECTM_HAS_OPENGL_LOAD_PROC)
 namespace {
-    /**
+/**
      * @brief OpenGL function loader callback for projectM, using SDL's GL proc resolver.
      */
-    void* SDLProjectMLoadProc(const char* name, void* /*user_data*/)
-    {
-        return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
-    }
+void* SDLProjectMLoadProc(const char* name, void* /*user_data*/)
+{
+    return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
+}
 } // anonymous namespace
 #endif
 

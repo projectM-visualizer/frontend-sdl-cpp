@@ -1,16 +1,15 @@
 #pragma once
 
 #ifdef USE_SDL3
-# include <SDL3/SDL.h>
+#include <SDL3/SDL.h>
 #else
-# include <SDL2/SDL.h>
+#include <SDL2/SDL.h>
 #endif
 
 #include <Poco/Logger.h>
 
+#include <map>
 #include <string>
-
-class projectm;
 
 /**
  * @brief SDL-based audio capturing thread.
@@ -68,15 +67,10 @@ public:
     /**
      * @brief Asks the capture client to fill projectM's audio buffer for the next frame.
      *
-     * In SDL2, audio is captured via callback. In SDL3, audio data is polled here.
+     * SDL2 uses async callbacks to directly fill the staging audio buffer(s) as soon as new data is available.
+     * SDL3 has no audio callback and polls the recording stream here, once per frame.
      */
     void FillBuffer();
-
-    /**
-     * @brief Returns the current audio peak level.
-     * @return A value between 0.0 and 1.0, or -1.0 if not available.
-     */
-    float CurrentAudioLevel() const;
 
     /**
      * @brief Refreshes the audio device list (e.g. after a hotplug event).
@@ -90,18 +84,16 @@ protected:
      */
     bool OpenAudioDevice();
 
-#ifndef USE_SDL3
     /**
-     * @brief SDL2 audio capture callback.
+     * @brief Passes new audio data to the notification center.
      *
-     * Called everytime if there is new data available in the audio recording buffer.
+     * Called from the SDL2 audio thread via the audio callback, and from FillBuffer() on SDL3.
      *
-     * @param userData
-     * @param stream
-     * @param len
+     * @param userData Pointer to the AudioCaptureImpl instance.
+     * @param stream The captured audio data.
+     * @param len The number of valid bytes in @a stream.
      */
     static void AudioInputCallback(void* userData, unsigned char* stream, int len);
-#endif
 
     int32_t _currentAudioDeviceIndex{-1}; //!< Currently selected audio device index.
 #ifdef USE_SDL3

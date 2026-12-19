@@ -84,12 +84,6 @@ public:
     void FillBuffer();
 
     /**
-     * @brief Returns the current audio peak level.
-     * @return A value between 0.0 and 1.0, or -1.0 if not available.
-     */
-    float CurrentAudioLevel() const;
-
-    /**
      * @brief Refreshes the audio device list (e.g. after a hotplug event).
      */
     void RefreshDeviceList();
