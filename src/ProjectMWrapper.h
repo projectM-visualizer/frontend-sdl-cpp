@@ -12,6 +12,7 @@
 #include <Poco/Util/AbstractConfiguration.h>
 #include <Poco/Util/Subsystem.h>
 
+#include <atomic>
 #include <memory>
 
 class ProjectMWrapper : public Poco::Util::Subsystem
@@ -113,6 +114,8 @@ private:
 
     projectm_handle _projectM{nullptr}; //!< Pointer to the projectM instance used by the application.
     projectm_playlist_handle _playlist{nullptr}; //!< Pointer to the projectM playlist manager instance.
+
+    std::atomic<bool> _windowTitleDirty{false}; //!< Set when the window title needs refreshing; consumed in RenderFrame().
 
     uint32_t _audioChannels{0}; //!< Number of audio channels of the current capture device.
     std::vector<float> _audioStagingBuffer; //!< Buffer which receives audio data from the capture implementation.
