@@ -157,6 +157,11 @@ void ProjectMWrapper::UpdateRealFPS(float fps)
 
 void ProjectMWrapper::RenderFrame()
 {
+    if (_windowTitleDirty.exchange(false))
+    {
+        Poco::NotificationCenter::defaultCenter().postNotification(new UpdateWindowTitleNotification);
+    }
+
     glClearColor(0.0, 0.0, 0.0, 0.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -232,7 +237,9 @@ void ProjectMWrapper::PresetSwitchedEvent(bool isHardCut, unsigned int index, vo
     poco_information_f1(that->_logger, "Displaying preset: %s", std::string(presetName));
     projectm_playlist_free_string(presetName);
 
-    Poco::NotificationCenter::defaultCenter().postNotification(new UpdateWindowTitleNotification);
+    // Deferred to RenderFrame(): posting from inside a notification handler can deadlock
+    // against the audio thread (observer mutex vs. notification center mutex).
+    that->_windowTitleDirty = true;
 }
 
 void ProjectMWrapper::PlaybackControlNotificationHandler(const Poco::AutoPtr<PlaybackControlNotification>& notification)
@@ -327,7 +334,7 @@ void ProjectMWrapper::OnConfigurationPropertyRemoved(const std::string& key)
     if (key == "projectM.presetLocked")
     {
         projectm_set_preset_locked(_projectM, _projectMConfigView->getBool("presetLocked", false));
-        Poco::NotificationCenter::defaultCenter().postNotification(new UpdateWindowTitleNotification);
+        _windowTitleDirty = true;
     }
 
     if (key == "projectM.shuffleEnabled")
