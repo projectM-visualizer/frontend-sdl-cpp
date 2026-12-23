@@ -101,6 +101,15 @@ projectM.hardCutDuration = 20
 projectM.aspectCorrectionEnabled = true
 
 
+### Audio settings
+
+# Time in milliseconds by which the visuals are held back behind the captured audio, 0 to 1000.
+# Captured audio is drawn as soon as the computer outputs it. If the sound reaches you later than that,
+# e.g. over Bluetooth speakers or headphones, set this to the delay of your output so the picture
+# matches what you hear.
+audio.delay = 0
+
+
 ### Logging settings
 
 # For detailed information on how to configure logging, please refer to the POCO documentation:
