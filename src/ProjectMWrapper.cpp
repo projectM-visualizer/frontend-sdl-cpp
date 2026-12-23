@@ -11,6 +11,7 @@
 
 #include <SDL2/SDL_opengl.h>
 
+#include <algorithm>
 #include <cmath>
 
 const char* ProjectMWrapper::name() const
@@ -110,6 +111,8 @@ void ProjectMWrapper::initialize(Poco::Util::Application& app)
     Poco::NotificationCenter::defaultCenter().addObserver(_playbackControlNotificationObserver);
     Poco::NotificationCenter::defaultCenter().addObserver(_audioDataAvailableNotificationObserver);
 
+    UpdateAudioDelay();
+
     // Observe user configuration changes (set via the settings window)
     _userConfig->propertyChanged += Poco::delegate(this, &ProjectMWrapper::OnConfigurationPropertyChanged);
     _userConfig->propertyRemoved += Poco::delegate(this, &ProjectMWrapper::OnConfigurationPropertyRemoved);
@@ -169,12 +172,37 @@ void ProjectMWrapper::RenderFrame()
         projectm_set_mesh_size(_projectM, _projectMConfigView->getInt("meshX", 48), _projectMConfigView->getInt("meshY", 32));
     }
 
-    // Add new audio data to the instance from the staging buffer
+    // Add new audio data to the instance from the staging buffer. With an audio delay set, the newest
+    // audio is held back, so the visuals show what was captured that long ago. This matches the picture
+    // to the sound on outputs which play late, e.g. Bluetooth speakers.
     {
         Poco::ScopedLock lock(_audioBufferMutex);
-        if (!_audioStagingBuffer.empty())
+        if (_audioChannels > 0)
         {
-            projectm_pcm_add_float(_projectM, _audioStagingBuffer.data(), _audioStagingBuffer.size() / _audioChannels, static_cast<projectm_channels>(_audioChannels));
+            size_t heldSamples = static_cast<size_t>(_audioDelayMs.load()) * AudioSampleRate / 1000 * _audioChannels;
+
+            if (heldSamples == 0 && _audioDelayBuffer.empty())
+            {
+                if (!_audioStagingBuffer.empty())
+                {
+                    projectm_pcm_add_float(_projectM, _audioStagingBuffer.data(), _audioStagingBuffer.size() / _audioChannels, static_cast<projectm_channels>(_audioChannels));
+                }
+            }
+            else
+            {
+                _audioDelayBuffer.insert(_audioDelayBuffer.end(), _audioStagingBuffer.cbegin(), _audioStagingBuffer.cend());
+
+                if (_audioDelayBuffer.size() > heldSamples)
+                {
+                    // Only pass on whole frames.
+                    size_t dueSamples = (_audioDelayBuffer.size() - heldSamples) / _audioChannels * _audioChannels;
+                    if (dueSamples > 0)
+                    {
+                        projectm_pcm_add_float(_projectM, _audioDelayBuffer.data(), dueSamples / _audioChannels, static_cast<projectm_channels>(_audioChannels));
+                        _audioDelayBuffer.erase(_audioDelayBuffer.begin(), _audioDelayBuffer.begin() + static_cast<std::ptrdiff_t>(dueSamples));
+                    }
+                }
+            }
             _audioStagingBuffer.clear();
         }
     }
@@ -284,6 +312,7 @@ void ProjectMWrapper::AudioDataAvailableNotificationHandler(const Poco::AutoPtr<
     {
         _audioChannels = notification->Channels();
         _audioStagingBuffer.clear();
+        _audioDelayBuffer.clear();
     }
 
     std::copy(notification->Samples().cbegin(), notification->Samples().cend(), std::back_inserter(_audioStagingBuffer));
@@ -317,8 +346,20 @@ void ProjectMWrapper::OnConfigurationPropertyChanged(const Poco::Util::AbstractC
     OnConfigurationPropertyRemoved(property.key());
 }
 
+void ProjectMWrapper::UpdateAudioDelay()
+{
+    auto delayMs = Poco::Util::Application::instance().config().getInt("audio.delay", 0);
+    _audioDelayMs = std::min(std::max(delayMs, 0), MaxAudioDelayMs);
+}
+
 void ProjectMWrapper::OnConfigurationPropertyRemoved(const std::string& key)
 {
+    if (key == "audio.delay")
+    {
+        UpdateAudioDelay();
+        return;
+    }
+
     if (_projectM == nullptr || _playlist == nullptr)
     {
         return;

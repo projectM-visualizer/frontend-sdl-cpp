@@ -282,6 +282,10 @@ void SettingsWindow::DrawAudioSettingsTab()
             LabelWithTooltip("Beat Sensitivity", "Beat detection multiplier.");
             DoubleSetting("projectM.beatSensitivity", 1.0, 0.0, 2.0);
 
+            ImGui::TableNextRow();
+            LabelWithTooltip("Audio Delay (ms)", "Holds the visuals back by this time. Use it if the sound reaches you late, e.g. over Bluetooth speakers or headphones, so that the picture matches what you hear.");
+            IntegerSetting("audio.delay", 0, 0, 1000);
+
             ImGui::EndTable();
         }
         ImGui::EndTabItem();
